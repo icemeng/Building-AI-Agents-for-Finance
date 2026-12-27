@@ -12,6 +12,7 @@ forward-looking market signals.
 """
 
 from agents import Agent
+from openai_config import NEWS_SENTIMENT_MODEL
 from tools.news_tools import (
     search_recent_news,
     analyze_sentiment,
@@ -73,5 +74,5 @@ news_sentiment_agent = Agent(
         search_recent_news,
         analyze_sentiment,
     ],
-    model="gpt-4o",
+    model=NEWS_SENTIMENT_MODEL,
 )

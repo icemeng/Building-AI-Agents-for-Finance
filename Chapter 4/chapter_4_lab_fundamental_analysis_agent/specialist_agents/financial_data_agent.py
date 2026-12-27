@@ -10,6 +10,7 @@ that the Orchestrator and Valuation Agent will consume downstream.
 """
 
 from agents import Agent
+from openai_config import FINANCIAL_DATA_MODEL
 from tools.financial_tools import (
     get_income_statement,
     get_balance_sheet,
@@ -58,5 +59,5 @@ financial_data_agent = Agent(
         get_cash_flow_statement,
         compute_key_ratios,
     ],
-    model="gpt-4o",
+    model=FINANCIAL_DATA_MODEL,
 )

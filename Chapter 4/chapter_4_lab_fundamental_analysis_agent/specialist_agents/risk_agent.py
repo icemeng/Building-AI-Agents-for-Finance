@@ -12,6 +12,7 @@ them into a structured risk report with a severity rating per risk.
 """
 
 from agents import Agent
+from openai_config import RISK_MODEL
 from tools.financial_tools import (
     get_balance_sheet,
     compute_key_ratios,
@@ -72,5 +73,5 @@ risk_agent = Agent(
         compute_key_ratios,
         search_recent_news,
     ],
-    model="gpt-4o",
+    model=RISK_MODEL,
 )

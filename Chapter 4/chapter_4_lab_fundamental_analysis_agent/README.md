@@ -85,6 +85,49 @@ OPENAI_API_KEY=sk-your-openai-api-key-here
 
 Get a key at https://platform.openai.com/api-keys.
 
+### 5. Optional: use a custom OpenAI-compatible endpoint
+
+All agents share the client configured in `openai_config.py`. To point them at a
+third-party OpenAI-compatible gateway, set these variables in `.env`:
+
+```
+OPENAI_API_KEY=your-gateway-api-key
+OPENAI_BASE_URL=https://api.wokey.ai/v1
+OPENAI_MODEL=gpt-4o
+OPENAI_API_MODE=chat_completions
+```
+
+- `OPENAI_BASE_URL` defaults to `https://api.wokey.ai/v1` and is shared by every agent.
+- `OPENAI_MODEL` is the default model for every agent.
+- `OPENAI_API_MODE` accepts `chat_completions` (default; most third-party
+  endpoints) or `responses` (only if the endpoint implements the OpenAI
+  Responses API).
+- Tracing is disabled automatically because the third-party key is not a valid
+  OpenAI tracing key.
+
+#### Per-agent models
+
+All agents still share the same API key and base URL, but each agent can use a
+different model by setting optional overrides in `.env`. Any variable that is
+not set falls back to `OPENAI_MODEL`:
+
+```
+# Default fallback
+OPENAI_MODEL=gpt-6.2-sol
+
+# Optional per-agent overrides
+ORCHESTRATOR_MODEL=gpt-6.2-sol
+FINANCIAL_DATA_MODEL=gpt-6.3-astra
+NEWS_SENTIMENT_MODEL=gpt-6.1-terra
+RISK_MODEL=gpt-6.3-astra
+VALUATION_MODEL=gpt-6.2-sol
+REPORT_WRITER_MODEL=gpt-6.3-astra
+```
+
+The values are read in `openai_config.py`; each agent module imports its own
+constant (`ORCHESTRATOR_MODEL`, `FINANCIAL_DATA_MODEL`, etc.) and passes it as
+`model=...`.
+
 ---
 
 ## Running the Lab
@@ -191,6 +234,7 @@ fundamental_analysis_agent/        ← repo root (you run commands from here)
 ├── .gitignore
 ├── __init__.py
 ├── main.py                        ← CLI entry point + analyze_ticker / analyze_watchlist
+├── openai_config.py               ← Shared client / endpoint / model configuration
 ├── specialist_agents/             ← Agent definitions (instructions + tool wiring)
 │   ├── __init__.py
 │   ├── orchestrator.py
@@ -223,6 +267,7 @@ Note: the package folder is called `specialist_agents/` (not just `agents/`) on 
 
 ## Troubleshooting
 
+- **`Import "agents" could not be resolved` in VS Code** — activating `.venv` in the terminal does not change the editor interpreter. Run **Python: Select Interpreter** and choose `.venv\Scripts\python.exe` inside this folder (or set it in `.vscode/settings.json`).
 - **`OPENAI_API_KEY is not set`** — confirm `.env` exists in this folder (the same folder as `main.py`) and contains a real key.
 - **`ModuleNotFoundError: specialist_agents`** or **`ModuleNotFoundError: tools`** — you're running from the wrong folder. `cd` into the `fundamental_analysis_agent/` folder first.
 - **`Activate.ps1 cannot be loaded`** — set PowerShell execution policy: `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned`.

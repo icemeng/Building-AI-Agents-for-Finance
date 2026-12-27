@@ -49,6 +49,9 @@ if hasattr(sys.stdout, "reconfigure"):
 # Load .env from the package folder (same directory as main.py)
 load_dotenv(Path(__file__).parent / ".env")
 
+# Configure the shared OpenAI-compatible client before any agent is imported.
+import openai_config  # noqa: E402,F401
+
 from agents import Runner
 from agents.items import ToolCallItem, ToolCallOutputItem
 from specialist_agents.orchestrator import orchestrator

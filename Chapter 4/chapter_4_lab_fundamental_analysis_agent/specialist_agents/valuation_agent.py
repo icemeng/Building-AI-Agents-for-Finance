@@ -12,6 +12,7 @@ estimate and a confidence level based on the consistency of both methods.
 """
 
 from agents import Agent
+from openai_config import VALUATION_MODEL
 from tools.valuation_tools import (
     run_dcf_model,
     get_peer_multiples,
@@ -88,5 +89,5 @@ valuation_agent = Agent(
         run_dcf_model,
         get_peer_multiples,
     ],
-    model="gpt-4o",
+    model=VALUATION_MODEL,
 )

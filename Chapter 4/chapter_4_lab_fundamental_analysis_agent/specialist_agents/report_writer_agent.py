@@ -14,6 +14,7 @@ turns them into a coherent, actionable investment memo.
 from datetime import date
 
 from agents import Agent
+from openai_config import REPORT_WRITER_MODEL
 
 REPORT_WRITER_INSTRUCTIONS = f"""
 Today's date is {date.today().isoformat()}. Use this exact value wherever the
@@ -127,5 +128,5 @@ report_writer_agent = Agent(
     name="ReportWriterAgent",
     instructions=REPORT_WRITER_INSTRUCTIONS,
     tools=[],  # Pure synthesis — no external tools needed
-    model="gpt-4o",
+    model=REPORT_WRITER_MODEL,
 )

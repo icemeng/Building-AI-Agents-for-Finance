@@ -18,6 +18,7 @@ Execution strategy:
 """
 
 from agents import Agent
+from openai_config import ORCHESTRATOR_MODEL
 from specialist_agents.financial_data_agent import financial_data_agent
 from specialist_agents.valuation_agent import valuation_agent
 from specialist_agents.news_sentiment_agent import news_sentiment_agent
@@ -132,5 +133,5 @@ orchestrator = Agent(
             ),
         ),
     ],
-    model="gpt-4o",
+    model=ORCHESTRATOR_MODEL,
 )
