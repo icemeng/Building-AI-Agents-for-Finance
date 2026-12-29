@@ -17,9 +17,9 @@ from pydantic import BaseModel, Field
 # Model configuration — PydanticAI provider strings.
 # Override these from a notebook to swap models per phase.
 # ---------------------------------------------------------------------------
-PLANNING_MODEL = "openai:gpt-4o"
-SYNTHESIS_MODEL = "openai:gpt-4o"
-SUMMARIZATION_MODEL = "openai:gpt-4o-mini"
+PLANNING_MODEL = "gpt-6.1-sol"
+SYNTHESIS_MODEL = "gpt-6.1-sol"
+SUMMARIZATION_MODEL = "gpt-6.1-sol"
 
 # Research loop limits
 MAX_REPLAN_ATTEMPTS = 2
