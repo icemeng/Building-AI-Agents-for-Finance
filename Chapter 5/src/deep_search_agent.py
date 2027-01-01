@@ -62,9 +62,9 @@ def _setup_cost_tracking() -> dict:
         costs["callback"] = on_cost
         costs["available"] = True
         print("  [+] Cost tracking enabled (pydantic-deep middleware)\n")
-    except ImportError:
+    except ImportError as e:
         costs["available"] = False
-        print("  [~] Cost tracking unavailable (install pydantic-deep[middleware])\n")
+        print(f"  [~] Cost tracking unavailable: {e}\n")
 
     return costs
 

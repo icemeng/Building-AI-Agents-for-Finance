@@ -14,7 +14,7 @@ from pydantic_ai import Agent
 from common import (
     ResearchReport,
     ValidationResult,
-    SYNTHESIS_MODEL,
+    synthesis_model,
 )
 
 SYNTHESIZER_SYSTEM_PROMPT = """\
@@ -47,7 +47,7 @@ Critical rules:
 
 # PydanticAI agent with structured output — replaces raw OpenAI API calls
 synthesizer_agent = Agent(
-    model=SYNTHESIS_MODEL,
+    model=synthesis_model,
     system_prompt=SYNTHESIZER_SYSTEM_PROMPT,
     output_type=ResearchReport,
     retries=2,

@@ -22,6 +22,16 @@ from common import CompanyMetrics, FINANCIAL_DATASETS_API_KEY
 API_BASE = "https://api.financialdatasets.ai"
 
 
+def _api_headers() -> dict:
+    """Build request headers, failing fast if the API key is not configured."""
+    if not FINANCIAL_DATASETS_API_KEY:
+        raise RuntimeError(
+            "FINANCIAL_DATASETS_API_KEY is not set. "
+            "Add it to src/.env or export it before calling this tool."
+        )
+    return {"X-API-Key": FINANCIAL_DATASETS_API_KEY}
+
+
 def _number(data: dict, field: str, *, required: bool = False) -> float | None:
     """Preserve missing data; reject malformed/non-finite provider numbers."""
     value = data.get(field)
@@ -53,7 +63,7 @@ async def get_financial_metrics(ticker: str) -> CompanyMetrics:
     Raises:
         ValueError: If ticker not found or API returns an error.
     """
-    headers = {"X-API-Key": FINANCIAL_DATASETS_API_KEY}
+    headers = _api_headers()
 
     async with httpx.AsyncClient(timeout=30.0) as client:
         # Fetch income statements (last 2 years for growth calculation)
@@ -144,7 +154,7 @@ async def get_price_history(
     Returns:
         List of dicts with 'date', 'open', 'high', 'low', 'close', 'volume'.
     """
-    headers = {"X-API-Key": FINANCIAL_DATASETS_API_KEY}
+    headers = _api_headers()
 
     async with httpx.AsyncClient(timeout=30.0) as client:
         resp = await client.get(

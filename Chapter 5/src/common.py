@@ -23,15 +23,42 @@ _ = load_dotenv()
 # ---------------------------------------------------------------------------
 
 FINANCIAL_DATASETS_API_KEY = os.getenv("FINANCIAL_DATASETS_API_KEY")
+FINANCIAL_MODELING_PREP_API_KEY = os.getenv("FINANCIAL_MODELING_PREP_API_KEY")
 TAVILY_API_KEY = os.getenv("TAVILY_API_KEY")
 SEC_EDGAR_EMAIL = os.getenv("SEC_EDGAR_EMAIL", "researcher@example.com")
 
 # Model configuration — PydanticAI model strings.
 # Format: "provider:model-name" (e.g., "openai:gpt-4o", "anthropic:claude-sonnet-5")
-PLANNING_MODEL = "openai:gpt-4o"
-ROUTING_MODEL = "openai:gpt-4o-mini"
-SYNTHESIS_MODEL = "openai:gpt-4o"
-SUMMARIZATION_MODEL = "openai:gpt-4o-mini"
+PLANNING_MODEL = os.getenv("PLANNING_MODEL", "gpt-6.1-sol")
+ROUTING_MODEL = os.getenv("ROUTING_MODEL", "gpt-6.1-sol")
+SYNTHESIS_MODEL = os.getenv("SYNTHESIS_MODEL", "gpt-6.1-sol")
+SUMMARIZATION_MODEL = os.getenv("SUMMARIZATION_MODEL", "gpt-6.1-sol")
+
+from openai import AsyncOpenAI
+from pydantic_ai.models.openai import OpenAIResponsesModel
+from pydantic_ai.providers.openai import OpenAIProvider
+
+#https://pydantic.dev/docs/ai/models/openai/
+
+def _require_env(name: str) -> str:
+    """Read a required environment variable, failing fast with a clear message."""
+    value = os.getenv(name)
+    if not value:
+        raise RuntimeError(
+            f"Missing required environment variable: {name}. "
+            "Set it in src/.env or export it before importing this module."
+        )
+    return value
+
+
+custom_client = AsyncOpenAI(
+    base_url=_require_env("OPENAI_BASE_URL"),
+    api_key=_require_env("OPENAI_API_KEY")
+)
+planning_model = OpenAIResponsesModel(PLANNING_MODEL, provider=OpenAIProvider(openai_client=custom_client))
+routing_model = OpenAIResponsesModel(ROUTING_MODEL, provider=OpenAIProvider(openai_client=custom_client))
+synthesis_model = OpenAIResponsesModel(SYNTHESIS_MODEL, provider=OpenAIProvider(openai_client=custom_client))
+summarization_model = OpenAIResponsesModel(SUMMARIZATION_MODEL, provider=OpenAIProvider(openai_client=custom_client))
 
 # Research loop configuration
 MAX_REPLAN_ATTEMPTS = 2
@@ -169,7 +196,7 @@ def persist_output(filename: str, content: str) -> str:
     """Save output to a file in the output directory."""
     os.makedirs("output", exist_ok=True)
     filepath = os.path.join("output", filename)
-    with open(filepath, "w") as f:
+    with open(filepath, "w", encoding="utf-8") as f:
         f.write(content)
     print(f"Saved to {filepath}")
     return filepath

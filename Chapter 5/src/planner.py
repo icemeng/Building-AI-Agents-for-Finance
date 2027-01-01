@@ -9,7 +9,7 @@ structured output to guarantee a valid plan schema.
 """
 
 from pydantic_ai import Agent
-from common import ResearchPlan, PLANNING_MODEL
+from common import ResearchPlan, planning_model
 
 PLANNER_SYSTEM_PROMPT = """\
 You are a financial research planner. Given a research question, decompose it
@@ -39,7 +39,7 @@ Rules for creating the plan:
 
 # PydanticAI agent with structured output — replaces raw OpenAI API calls
 planner_agent = Agent(
-    model=PLANNING_MODEL,
+    model=planning_model,
     system_prompt=PLANNER_SYSTEM_PROMPT,
     output_type=ResearchPlan,
     retries=2,
@@ -81,7 +81,7 @@ def _validate_plan(plan: ResearchPlan) -> None:
     Checks:
     - At least 2 sub-tasks
     - All dependency IDs reference existing tasks
-    - No circular dependencies (simple check)
+    - No circular dependencies
     - At least one task has no dependencies (can start immediately)
     """
     task_ids = {t.id for t in plan.sub_tasks}
@@ -102,6 +102,41 @@ def _validate_plan(plan: ResearchPlan) -> None:
                 raise ValueError(
                     f"Task {task.id} depends on itself (circular dependency)"
                 )
+
+    # Index tasks by ID so DFS can follow dependency references.
+    tasks_by_id = {t.id: t for t in plan.sub_tasks}
+    # `visiting` is the current DFS path; `visited` contains finished tasks.
+    visiting: set[int] = set()
+    visited: set[int] = set()
+
+    def visit(task_id: int, path: list[int]) -> None:
+        # Revisiting a task on the current path means a dependency cycle.
+        if task_id in visiting:
+            # Keep only the cycle portion for a concise error message.
+            cycle_start = path.index(task_id)
+            cycle = path[cycle_start:] + [task_id]
+            raise ValueError(
+                "Circular dependency detected: "
+                + " -> ".join(str(item) for item in cycle)
+            )
+        # This task and its dependencies were already checked.
+        if task_id in visited:
+            return
+
+        # Mark the task as active and record the path used to reach it.
+        visiting.add(task_id)
+        path.append(task_id)
+        # Check each prerequisite before marking this task as finished.
+        for dep in tasks_by_id[task_id].dependencies:
+            visit(dep, path)
+        # Backtrack: this task is no longer active and is now fully checked.
+        path.pop()
+        visiting.remove(task_id)
+        visited.add(task_id)
+
+    # Visit every task, including tasks in disconnected parts of the graph.
+    for task in plan.sub_tasks:
+        visit(task.id, [])
 
     startable = [t for t in plan.sub_tasks if not t.dependencies]
     if not startable:

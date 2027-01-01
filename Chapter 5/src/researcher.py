@@ -18,16 +18,16 @@ from common import (
     SubTask,
     TaskStatus,
     CompanyMetrics,
-    SYNTHESIS_MODEL,
+    synthesis_model,
     extract_ticker,
 )
-from tools.financial_data import get_financial_metrics
+from tools.financial_data_fmp import get_financial_metrics #The free FMP version is used here to avoid the 429 error from the paid Financial Datasets API
 from tools.sec_filings import get_risk_factors
 from tools.web_search import search_financial_news
 
 # PydanticAI agent for analysis tasks — replaces raw OpenAI API calls
 analyst_agent = Agent(
-    model=SYNTHESIS_MODEL,
+    model=synthesis_model,
     system_prompt=(
         "You are a senior financial analyst. Analyze the provided data "
         "and produce a clear, factual response. Use specific numbers "
@@ -107,20 +107,25 @@ async def execute_plan(plan: ResearchPlan) -> dict[int, str]:
     return results
 
 
+async def _fetch_metrics_json(ticker: str) -> str:
+    """Fetch financial metrics and serialize them as evidence text."""
+    metrics = await get_financial_metrics(ticker)
+    return metrics.model_dump_json(indent=2)
+
+
 async def _route_and_execute(
     task: SubTask, prior_results: dict[int, str]
 ) -> str:
-    """Route a sub-task to the appropriate tool(s) and execute it.
+    """Route a sub-task to its data sources and execute it.
 
-    Determines which tool to call based on the task's data_sources
-    field, then executes and returns the result.
+    Collects evidence from every requested data source in parallel, then:
+    - single-source task: returns the raw tool output;
+    - multi-source task: synthesizes all evidence (plus dependency
+      context) with the LLM analyst;
+    - no applicable tool (e.g., no ticker found): falls back to LLM
+      analysis of prior results.
 
-    Args:
-        task: The sub-task to execute.
-        prior_results: Results from completed dependency tasks.
-
-    Returns:
-        Result string from executing the task.
+    Raises RuntimeError if every requested data source failed.
     """
     # Build context from dependency results
     context = ""
@@ -132,28 +137,50 @@ async def _route_and_execute(
         ]
         context = "\n\n---\n\n".join(dep_results)
 
-    # Determine which tool to use
     sources = task.data_sources
+    ticker = extract_ticker(task.description)
 
-    # Financial API — structured data
-    if "financial_api" in sources and not task.dependencies:
-        ticker = extract_ticker(task.description)
-        if ticker:
-            metrics = await get_financial_metrics(ticker)
-            return metrics.model_dump_json(indent=2)
+    # Collect evidence from every requested data source, in parallel
+    calls = []
+    if "financial_api" in sources and ticker:
+        calls.append(("financial_api", _fetch_metrics_json(ticker)))
+    if "sec_filing" in sources and ticker:
+        calls.append(("sec_filing", get_risk_factors(ticker)))
+    if "web_search" in sources:
+        calls.append(("web_search", search_financial_news(task.description)))
 
-    # SEC Filing — qualitative data
-    if "sec_filing" in sources and "financial_api" not in sources:
-        ticker = extract_ticker(task.description)
-        if ticker:
-            return await get_risk_factors(ticker)
+    evidence = []
+    errors = []
+    if calls:
+        results = await asyncio.gather(
+            *(call for _, call in calls), return_exceptions=True
+        )
+        for (name, _), result in zip(calls, results):
+            if isinstance(result, BaseException):
+                errors.append(f"{name}: {result}")
+            else:
+                evidence.append((name, result))
 
-    # Web Search — news and commentary
-    if "web_search" in sources and len(sources) == 1:
-        return await search_financial_news(task.description)
+    if not evidence:
+        if errors:
+            raise RuntimeError(
+                f"All requested data sources failed for task {task.id}: "
+                + "; ".join(errors)
+            )
+        # No tool applicable — pure analysis task
+        return await _llm_analyze(task.description, context)
 
-    # Mixed sources or analysis tasks — use PydanticAI agent
-    return await _llm_analyze(task.description, context)
+    if len(sources) == 1 and not errors:
+        # Single-source task — return raw tool output
+        return evidence[0][1]
+
+    # Multi-source or partially failed task — synthesize with the analyst
+    parts = [f"[{name}]\n{text}" for name, text in evidence]
+    if errors:
+        parts.append("[warnings]\n" + "\n".join(errors))
+    if context:
+        parts.append("[prior task results]\n" + context)
+    return await _llm_analyze(task.description, "\n\n---\n\n".join(parts))
 
 
 async def _llm_analyze(description: str, context: str) -> str:
